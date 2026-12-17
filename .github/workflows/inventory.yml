@@ -84,6 +84,43 @@ jobs:
           grep 汇总 study.txt
           python search.py inventory.sqlite > neighbors.txt
           head -5 neighbors.txt
+      - name: X1850 audit
+        run: |
+          set -o pipefail
+          python - <<'PY' | tee X1850.txt
+          import sqlite3,collections,itertools,csv,re,os
+          db=sqlite3.connect('inventory.sqlite')
+          db.executescript("""
+          DROP VIEW IF EXISTS x1850;
+          CREATE VIEW x1850 AS SELECT path,sha256,bits,bytes FROM images JOIN features USING(path)
+          WHERE folder='HUST-OBC/undeciphered/X/1850';
+          """)
+          items=list(db.execute('select path,sha256,bits,bytes from x1850 order by path'))
+          assert len(set(r[1] for r in items))==61
+          names=[p.split('/')[-1] for p,*_ in items]
+          codes=[int(r[2],16) for r in items]
+          pairs=[(a^b).bit_count() for a,b in itertools.combinations(codes,2)]
+          def median(x):return sorted(x)[len(x)//2]
+          scores=[[ (a^b).bit_count() for b in codes] for a in codes]
+          cent=min(range(len(items)),key=lambda i:sum(scores[i]))
+          pool=[(int(b,16),p) for p,b in db.execute("select path,bits from images join features using(path) where status='deciphered' order by path") if int(b,16)]
+          votes=collections.Counter()
+          with open('X1850.csv','w',encoding='utf-8-sig') as f:
+              w=csv.writer(f)
+              w.writerow(['图名','SHA256','字节','距中心','组内最近距离','已释最近距离','并列数','首例路径','著录号待核','面','辞号','字位','文献页码','复核人'])
+              for i,(path,h,_,size) in enumerate(items):
+                  d=min((codes[i]^v).bit_count() for v,_ in pool)
+                  near=[p for v,p in pool if (codes[i]^v).bit_count()==d]
+                  if len(near)==1:votes[near[0].split('/')[-2]]+=1
+                  w.writerow([names[i],h,size,scores[cent][i],sorted(scores[i])[1],d,len(near),near[0]]+['']*6)
+          print('CASE names',names[:4],names[-3:])
+          print('CASE patterns',collections.Counter(re.sub(r'\d+','#',n) for n in names).most_common(6))
+          print('CASE center',names[cent],len(set(codes)),len(pairs),min(pairs),median(pairs),max(pairs))
+          print('CASE unique nearest',sum(votes.values()),len(votes),votes.most_common(6))
+          print('CASE controls',[(folder,n) for folder,n in db.execute("select folder,count(*) from images where folder like '%undeciphered/X/185_' group by folder")])
+          db.commit()
+          PY
+          test -s X1850.csv
       - uses: actions/upload-artifact@v6
         with:
           name: HUST-OBC-index
@@ -92,4 +129,6 @@ jobs:
             meta.json
             study.txt
             neighbors.txt
+            X1850.csv
+            X1850.txt
           retention-days: 30
