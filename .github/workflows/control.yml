@@ -1,0 +1,48 @@
+name: X1850 matched-source check
+on:
+  push:
+    paths: ['.github/workflows/control.yml']
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful inventory run ID
+        required: true
+        default: '50085744611'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  controls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: HUST-OBC-index
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id || '50085744611' }}
+      - name: Compare X folders
+        run: |
+          python - <<'PY'
+          import sqlite3,json,collections,os
+          d=sqlite3.connect('file:inventory.sqlite?mode=ro',uri=True)
+          labels=json.loads(d.execute("select raw_json from labels where path='HUST-OBC/deciphered/ID_to_chinese.json'").fetchone()[0])
+          pool=[(int(b,16),p.split('/')[-2],s) for p,b,s in d.execute("select path,bits,source from images join features using(path) where status='deciphered'") if int(b,16)]
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+              print('Mapping',[(k,labels.get(k)) for k in ('1085','0775','1242')],file=f)
+              for src in ('all','X','other'):
+                  a=[(v,k) for v,k,s in pool if src=='all' or (src=='X')==(s=='X')]
+                  if not a: continue
+                  for folder in ['1850','1264','1814','2230','2213']:
+                      counter=collections.Counter()
+                      rows=d.execute("select distinct sha256,bits from images join features using(path) where folder=?",('HUST-OBC/undeciphered/X/'+folder,)).fetchall()
+                      for _,b in rows:
+                          q=int(b,16)
+                          best=257
+                          winners=set()
+                          for v,k in a:
+                              diff=(q^v).bit_count()
+                              if diff<best: best,winners=diff,{k}
+                              elif diff==best: winners.add(k)
+                          if len(winners)==1:counter.update(winners)
+                      print('\n- ',src,folder,'total',len(rows),'unique class',sum(counter.values()),'1085 count',counter['1085'],'top',counter.most_common(3),file=f)
+          PY
