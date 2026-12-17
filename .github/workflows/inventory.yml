@@ -1,0 +1,64 @@
+name: HUST-OBC inventory
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/inventory.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify Wang et al. HUST-OBC v3 and build image index
+        run: |
+          python -u - <<'PY'
+          import pathlib,hashlib,subprocess,json,zipfile,sqlite3,collections
+          def fetch(url,path):
+              subprocess.run(['curl','-fsSL','--retry','2','--max-time','900','-o',path,url],check=True)
+          fetch('https://api.figshare.com/v2/articles/25040543/versions/3','meta.json')
+          m=json.load(open('meta.json'))
+          print(m['doi'],m['license'],[(x['name'],x['size']) for x in m['files']])
+          f=max((x for x in m['files'] if x['name'].lower().endswith('.zip')),key=lambda x:x['size'])
+          fetch(f['downloadUrl'],'data.zip')
+          with open('data.zip','rb') as fp:
+              assert hashlib.file_digest(fp,'md5').hexdigest()==f['computed_md5']
+          z=zipfile.ZipFile('data.zip')
+          print(z.namelist()[:6], [x for x in z.namelist() if x.endswith('.json')][:12])
+          db=sqlite3.connect('inventory.sqlite')
+          db.executescript("""
+          CREATE TABLE images(path TEXT PRIMARY KEY,status TEXT,folder TEXT,source TEXT,sha256 TEXT,bytes INTEGER);
+          CREATE TABLE labels(path TEXT PRIMARY KEY,raw_json TEXT);
+          CREATE TABLE reviews(path TEXT REFERENCES images,reading TEXT,citation TEXT,alternative TEXT,reviewer TEXT);
+          CREATE INDEX by_hash ON images(sha256);
+          CREATE INDEX by_class ON images(status,folder);
+          """)
+          for a in z.infolist():
+              p=pathlib.PurePosixPath(a.filename)
+              if '__MACOSX' in p.parts or p.name.startswith('.'):continue
+              if p.suffix.lower()=='.json':
+                  db.execute('insert into labels values(?,?)',(str(p),z.read(a).decode('utf-8-sig',errors='replace')))
+              if p.suffix.lower() not in ('.jpg','.jpeg','.png','.bmp','.tif','.tiff','.gif','.webp'):continue
+              status=next((v.lower() for v in p.parts if v.lower() in ['deciphered','undeciphered']),'auxiliary')
+              db.execute('insert into images values(?,?,?,?,?,?)',(str(p),status,p.parent.name,p.name.split('_')[0],hashlib.sha256(z.read(a)).hexdigest(),a.file_size))
+          db.commit()
+          rows=list(db.execute('select status,count(*),count(distinct sha256),count(distinct folder) from images group by status'))
+          print(rows)
+          print(list(db.execute('select status,min(path) from images group by status')))
+          with open(__import__('os').environ['GITHUB_STEP_SUMMARY'],'a') as out:
+              print('Wang et al. · '+m['doi']+' · MD5 verified',file=out)
+              print('\n|Split|Files|Distinct SHA256|Folders|\n|---|---:|---:|---:|',file=out)
+              for row in rows: print('|'+ '|'.join(map(str,row))+'|',file=out)
+              print('\nFolder counts are not character counts. No images redistributed.',file=out)
+          assert {r[0] for r in rows}>={'deciphered','undeciphered'}
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HUST-OBC-index
+          path: |
+            inventory.sqlite
+            meta.json
+          retention-days: 30
