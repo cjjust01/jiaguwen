@@ -1,0 +1,1 @@
+HUST-OBC v3 — Wang et al. (2024), https://doi.org/10.6084/m9.figshare.25040543.v3 · https://doi.org/10.1038/s41597-024-03807-x · noncommercial research. Resized, padded and tiled thumbnails, filenames and label index under CC BY-NC 4.0 https://creativecommons.org/licenses/by-nc/4.0/ . No endorsement.
