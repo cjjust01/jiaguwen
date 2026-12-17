@@ -1,0 +1,64 @@
+name: Build research thumbnails
+on:
+  push:
+    paths: ['.github/workflows/gallery.yml']
+permissions:
+  contents: write
+jobs:
+  gallery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - name: Create atlas and inspect provenance
+        run: |
+          set -eo pipefail
+          python -m pip install -q Pillow
+          curl -fsSL --retry 3 https://api.figshare.com/v2/articles/25040543/versions/3 -o meta
+          python -u - <<'PY'
+          import json,zipfile,subprocess,hashlib,io,os,collections,re
+          from PIL import Image,ImageOps
+          f=max(json.load(open('meta'))['files'],key=lambda x:x['size'])
+          subprocess.run(['curl','-fsSL','--retry','3','-o','data.zip','https://figshare.com/ndownloader/files/'+str(f['id'])],check=True)
+          assert hashlib.file_digest(open('data.zip','rb'),'md5').hexdigest()==f['computed_md5']
+          z=zipfile.ZipFile('data.zip')
+          m=json.loads(z.read('HUST-OBC/deciphered/ID_to_chinese.json'))
+          names=sorted([n for n in z.namelist() if n.startswith(('HUST-OBC/deciphered/','HUST-OBC/undeciphered/')) and n.lower().endswith(('.png','.jpg','.jpeg','.bmp','.gif','.tiff','.tif','.webp'))],key=lambda n:('undeciphered/X/1850/' not in n,n))
+          assert len(names)==140053
+          os.mkdir('atlas')
+          os.chdir('atlas')
+          open('README.md','w').write('HUST-OBC v3 — Wang et al. (2024), https://doi.org/10.6084/m9.figshare.25040543.v3 · https://doi.org/10.1038/s41597-024-03807-x · noncommercial research. Resized, padded and tiled thumbnails, filenames and label index under CC BY-NC 4.0 https://creativecommons.org/licenses/by-nc/4.0/ . No endorsement.')
+          records=[]
+          selected=[]
+          counts=collections.Counter()
+          for i,n in enumerate(names):
+              a=n.split('/')
+              src=a[-1].split('_')[0]
+              known=a[1]=='deciphered'
+              k=a[-2] if known else '/'.join(a[2:-1])
+              records.append([k,m.get(k,'') if known else '',a[-1]])
+              if i%100==0: sheet=Image.new('RGB',(1200,1200),'white')
+              im=Image.open(io.BytesIO(z.read(n))).convert('RGBA')
+              bg=Image.new('RGB',im.size,'white')
+              bg.paste(im,mask=im.getchannel('A'))
+              sheet.paste(ImageOps.pad(bg,(120,120),color='white'),(i%10*120,i%100//10*120))
+              if i%100==99 or i==len(names)-1:sheet.convert('L').save(str(i//100)+'.webp',quality=84,method=2)
+              if k in ['1085','0775','1242'] and known:
+                  counts[k,src]+=1
+                  if '合' in a[-1]:selected.append((k,a[-1]))
+              if i<61:bg.thumbnail((480,480));bg.save('case'+str(i)+'.png')
+          print('COUNTS',counts)
+          for k in ('1085','0775','1242'):print('PLATES',k,[x for j,x in selected if j==k][:12])
+          print('CASE',records[:2],records[60],len(records))
+          for i in range(0,len(records),10000):
+              json.dump(records[i:i+10000],open('part'+str(i//10000)+'.json','w'),ensure_ascii=False)
+          PY
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add atlas
+          tree=$(git write-tree)
+          id=$(git commit-tree "$tree:atlas" -m 'HUST-OBC v3 noncommercial research thumbnail atlas with attribution')
+          git push origin "$id:refs/heads/atlas-v3"
+          echo "$id" >> "$GITHUB_STEP_SUMMARY"
