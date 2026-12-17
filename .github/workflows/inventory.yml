@@ -15,6 +15,7 @@ jobs:
           persist-credentials: false
       - name: Verify Wang et al. HUST-OBC v3 and build image index
         run: |
+          python -m pip install --quiet Pillow
           python -u - <<'PY'
           import pathlib,hashlib,subprocess,json,zipfile,sqlite3,collections
           def fetch(url,path):
@@ -36,6 +37,12 @@ jobs:
           CREATE INDEX by_hash ON images(sha256);
           CREATE INDEX by_class ON images(status,folder);
           """)
+          from PIL import Image,ImageOps
+          import io
+          db.execute('CREATE TABLE features(path TEXT PRIMARY KEY, bits TEXT)')
+          db.execute('CREATE VIEW classes AS SELECT status,folder,count(*) AS files,count(distinct sha256) AS unique_files FROM images GROUP BY status,folder')
+          db.execute("CREATE VIEW collisions AS SELECT u.path AS unknown,d.path AS known FROM images u JOIN images d USING(sha256) WHERE u.status='undeciphered' AND d.status='deciphered'")
+          errors=0
           for a in z.infolist():
               p=pathlib.PurePosixPath(a.filename)
               if '__MACOSX' in p.parts or p.name.startswith('.'):continue
@@ -43,8 +50,24 @@ jobs:
                   db.execute('insert into labels values(?,?)',(str(p),z.read(a).decode('utf-8-sig',errors='replace')))
               if p.suffix.lower() not in ('.jpg','.jpeg','.png','.bmp','.tif','.tiff','.gif','.webp'):continue
               status=next((v.lower() for v in p.parts if v.lower() in ['deciphered','undeciphered']),'auxiliary')
-              db.execute('insert into images values(?,?,?,?,?,?)',(str(p),status,p.parent.name,p.name.split('_')[0],hashlib.sha256(z.read(a)).hexdigest(),a.file_size))
+              db.execute('insert into images values(?,?,?,?,?,?)',(str(p),status,str(p.parent),p.name.split('_')[0],hashlib.sha256(z.read(a)).hexdigest(),a.file_size))
+              try:
+                  with Image.open(io.BytesIO(z.read(a))) as im:
+                      gray=im.convert('RGBA')
+                      bg=Image.new('RGB',gray.size,'white')
+                      bg.paste(gray,mask=gray.getchannel('A'))
+                      thumb=ImageOps.pad(bg.convert('L'),(16,16),color=255)
+                      vals=list(thumb.tobytes())
+                      avg=sum(vals)/256
+                      code=sum(1<<i for i,v in enumerate(vals) if v<avg)
+                      db.execute('insert into features values(?,?)',(str(p),format(code,'064x')))
+              except (OSError,ValueError): errors+=1
           db.commit()
+          print('decode errors',errors)
+          print('mapping',db.execute("select substr(raw_json,1,150) from labels where path like '%deciphered/ID_to_chinese.json'").fetchone())
+          print('overlap',db.execute("select count(distinct sha256) from images where path in (select unknown from collisions)").fetchone())
+          print('sample',db.execute("select * from collisions limit 3").fetchall())
+          print('priority',db.execute("select folder,unique_files from classes where status='undeciphered' order by unique_files desc,folder limit 5").fetchall())
           rows=list(db.execute('select status,count(*),count(distinct sha256),count(distinct folder) from images group by status'))
           print(rows)
           print(list(db.execute('select status,min(path) from images group by status')))
@@ -55,10 +78,18 @@ jobs:
               print('\nFolder counts are not character counts. No images redistributed.',file=out)
           assert {r[0] for r in rows}>={'deciphered','undeciphered'}
           PY
+      - name: Check retrieval and context
+        run: |
+          python study.py inventory.sqlite > study.txt
+          grep 汇总 study.txt
+          python search.py inventory.sqlite > neighbors.txt
+          head -5 neighbors.txt
       - uses: actions/upload-artifact@v6
         with:
           name: HUST-OBC-index
           path: |
             inventory.sqlite
             meta.json
+            study.txt
+            neighbors.txt
           retention-days: 30
