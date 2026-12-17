@@ -1,0 +1,81 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>殷契研读 · 辞例库</title>
+<style>
+body{margin:auto;max-width:1050px;padding:5vw;background:#f7f4ea;color:#223e39;font:16px/1.8 system-ui}header{border-top:5px solid;padding-top:25px}h1,h2,strong{font-family:serif}h1{font-size:clamp(32px,5vw,58px);margin:8px 0}small,a,b{color:#974329}input,button,select{font:inherit;border:1px solid #bbb7a9;padding:7px 12px;border-radius:5px;margin:4px 0;background:white;color:inherit;max-width:100%;box-sizing:border-box}button{background:#224b44;color:white;cursor:pointer}button:hover{background:#963f29}section{background:#fffdf7;border:1px solid #ddd6c6;padding:18px;margin:24px 0}summary{cursor:pointer;font-weight:bold}article{display:grid;grid-template-columns:2fr 2fr 2fr 1fr;gap:10px;border-bottom:1px solid #d5cebb;padding:14px 0}strong{font-size:22px}output{display:block;margin-top:16px}p{max-width:52em} @media(max-width:650px){article{grid-template-columns:1fr 1fr}}
+</style>
+<header>古文字研究　 /　 01　　<small>殷墟 · 释文索引</small><h1>一版之内，逐辞对读</h1>
+<p>按片号、辞例或类组检索。点例号回到论文，按文内编号找原文与图示。索引只摘选局部，省去标点，方括号内为来源补字。类组和句读沿用各文，尚待核拓。</p></header>
+<section><details open><summary>遮字实验　·　翌日其□，翌日不□</summary>
+<p>只取《合》12436六条，遮住末字。用前一字相同的训练例投票，无例或平票则弃答。先自己猜，再查看结果。</p>
+<button id="run">运行两种测试</button><output id="result" aria-live="polite"></output></details></section>
+<input id="q" placeholder="搜 12436、卬、不雨…" aria-label="检索"><select id="filter" aria-label="来源"><option value="">全部文献</option><option value="A">A · 卜卜</option><option value="B">B · 曹锦炎</option></select>
+<button id="csv">导出筛选 CSV</button> <button id="sql">完整 SQLite 脚本</button>
+<p id="count"></p><div id="rows"></div>
+<footer><p>合＝甲骨文合集　·　花東＝殷墟花園莊東地甲骨　·　＋表示据来源缀合。编号对应文章例号，不代表实物件数。B7的类组在网页中为图字，暂留待核。</p>
+<details><summary>建库与扩充方法</summary><p>下载 SQL 后在空白 SQLite 数据库执行，或运行 sqlite3 oracle.db ".read oracle.sql"。examples 表保存例号、著录、类组、片段与标注。sources 表提供原文链接。positions 按片段生成从1开始的字位，非原版坐标。hypotheses 与 evidence 留给新假说和正反例。脚本只初始化新库，另存个人增补。网页读取内置数据，若要同步修改，请编辑源代码中的 raw。</p></details></footer>
+<script>
+const sources={A:['卜卜','https://www.fdgwz.org.cn/Web/Show/2924'],B:['曹锦炎','https://www.fdgwz.org.cn/Web/Show/3095']}
+const raw=`A1a 合12436 賓一 翌己丑其雨 对贞一
+A1b 合12436 賓一 翌己丑不雨 对贞一
+A1c 合12436 賓一 翌庚寅其雨 对贞二
+A1d 合12436 賓一 翌庚寅不雨 对贞二
+A1e 合12436 賓一 翌辛卯其雨 对贞三
+A1f 合12436 賓一 翌辛卯不雨 对贞三
+A2a 合9758 師賓 萑受年 选贞
+A2b 合9758 師賓 弜受[年] 选贞
+A3a 合9803 師賓 受[年] 对贞
+A3b 合9803 師賓 不其受[年] 对贞
+B4a 屯南2713 無名 翌日壬不雨 雨占
+B4b 屯南2713 無名 其雨卬雨小 含验辞
+B5 合24122 出組 王曰茲卜卬 句读分歧
+B6a 合12456＋12357 賓組 翌丁亥不其雨 缀合
+B6b 合12456＋12357 賓組 茲不卬雨 缀合
+B7 懷1524 待核 茲不卬 否定
+B8 合34345 出組 茲小卬 程度
+B9 合37473 黃組 獲狐十又三 田猎
+B10 英2546 黃組 在七月茲卬 月份
+B11 合37429 黃組 茲卬獲鹿一 田猎
+B12 合38177 黃組 不遘大雨 雨占
+B13 合36428 黃組 今夕師不震 军事
+B14 合38169 黃組 茲卬小雨 雨占
+B15 花東244 子組 既雨 出行
+B16a 花東87 子組 日不雨卬 雨占
+B16b 花東87 子組 其雨不卬 雨占
+B17 花東10 子組 不其雨卬 雨占
+B18 花東173 子組 子占曰 占辞`
+const data=raw.split('\n').map(x=>x.split(' ')), $=id=>document.getElementById(id)
+function selected(){return data.filter(r=>r[0].startsWith($('filter').value)&&r.join(' ').includes($('q').value.trim()))}
+function render(){
+let d=selected()
+$('count').textContent=d.length+' 条辞例 / '+new Set(d.map(r=>r[1])).size+' 组著录　·　全库 '+data.length+' 条'
+$('rows').innerHTML=d.map(([id,n,g,t,k])=>'<article><span>'+n+'　<small>'+g+'</small></span><strong>'+t+'</strong><span>'+k+'</span><a target="_blank" rel="noopener" href="'+sources[id[0]][1]+'">'+id+' ↗</a></article>').join('')||'未命中。试用繁体或仅输入数字。'}
+$('q').oninput=$('filter').onchange=render
+render()
+function test(byPlate){
+let d=data.filter(r=>r[1]=='合12436'),hit=0,skip=0
+for(let r of d){
+let votes={}
+for(let x of d)if(x!==r&&(!byPlate||x[1]!=r[1])&&x[3].at(-2)==r[3].at(-2)){
+let c=x[3].at(-1);votes[c]=(votes[c]||0)+1}
+let v=Object.entries(votes).sort((a,b)=>b[1]-a[1])
+if(!v.length||v[0][1]==v[1]?.[1])skip++
+else if(v[0][0]==r[3].at(-1))hit++
+}
+return '命中 '+hit+'，弃答 '+skip+'，共 '+d.length+' 例'}
+$('run').onclick=()=>{$('result').innerHTML='逐辞留一　'+test(false)+'<br>整版留出　'+test(true)+'<p>这六条的答案全是“雨”。常数猜测也能全对。移走整版后没有训练例，所以无法估计跨版能力。</p>'}
+function save(name,s){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/plain;charset=utf-8'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+$('csv').onclick=()=>save('examples.csv','\ufeff例号,著录,类组,片段,标注,出处\n'+selected().map(r=>[...r,sources[r[0][0]][1]].join(',')).join('\n'))
+function build(){
+let out=`PRAGMA foreign_keys=ON;
+BEGIN;
+CREATE TABLE sources(id TEXT PRIMARY KEY,author TEXT,url TEXT);
+CREATE TABLE examples(id TEXT PRIMARY KEY,plate TEXT,grp TEXT,excerpt TEXT,note TEXT,source TEXT REFERENCES sources);
+CREATE TABLE positions(example TEXT REFERENCES examples,seq INTEGER,glyph TEXT,supplied INTEGER,PRIMARY KEY(example,seq));
+CREATE TABLE hypotheses(id TEXT PRIMARY KEY,reading TEXT,argument TEXT,review TEXT);
+CREATE TABLE evidence(hypothesis TEXT REFERENCES hypotheses,example TEXT,seq INTEGER,stance TEXT CHECK(stance IN ('support','oppose','unclear')),reason TEXT,FOREIGN KEY(example,seq) REFERENCES positions);
+`
+function put(t,r){out+='INSERT INTO '+t+' VALUES ('+r.map(x=>"'"+String(x).replaceAll("'","''")+"'").join(',')+');\n'}
+for(let [s,v] of Object.entries(sources))put('sources',[s,...v])
+for(let r of data){put('examples',[...r,r[0][0]]);let i=0,b=0;for(let c of r[3])if(c=='[')b=1;else if(c==']')b=0;else put('positions',[r[0],++i,c,b])}
+return out+'COMMIT;'}
+$('sql').onclick=()=>save('oracle.sql',build())
+</script></html>
