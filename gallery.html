@@ -1,0 +1,60 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>契文 · 殷商甲骨字形图册</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#f5f2e9;color:#232f2d;font:15px/1.65 system-ui;max-width:1370px;padding:0 5vw 50px}header,nav,.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{border-bottom:1px solid #c8c7b9;padding:20px 0;font:600 20px serif;letter-spacing:3px}a{color:#86432d}header a{margin-left:auto;font:14px system-ui;letter-spacing:0}i{background:#953e27;color:white;font:22px serif;padding:6px 8px}h1,h2{font-family:serif;letter-spacing:2px;line-height:1.3}h1{font-size:clamp(30px,4vw,50px);margin:30px 0 8px}p{margin:6px 0 17px}small,#state{color:#53665f}button,input,select{font:inherit;color:inherit;background:#fffdf7;border:1px solid #c9c9bb;border-radius:6px;padding:8px 14px}button{cursor:pointer}button:hover,button.on{background:#164b44;color:white}button:disabled{opacity:.45;cursor:default}input{flex:1;min-width:170px}nav{margin:22px 0 10px}.bar{margin:16px 0;justify-content:space-between}#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:12px}#grid button{padding:10px;text-align:left;background:white;border:1px solid #e1ded5;border-radius:3px;overflow:hidden}#grid button:hover{color:#90371f;border-color:#90371f}#grid small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}figure{margin:0 auto 8px;aspect-ratio:1;background:white center/contain no-repeat;max-width:300px;display:grid;place-items:center}figure img{width:100%;height:100%;object-fit:contain}summary{font-weight:600;cursor:pointer}details,footer{padding:18px 0;border-top:1px solid #ccc8bd}details{margin-top:26px}dialog{width:min(690px,95vw);border:0;padding:24px;border-radius:9px;color:inherit;background:#f8f6ee;overflow-wrap:anywhere}dialog::backdrop{background:#102723b8}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pair figure{width:100%}#note{background:#ede9da;padding:16px;border-left:3px solid #993d24;margin-top:15px}#note:empty{display:none}.pager{display:flex;align-items:center;gap:12px}footer{font-size:13px;margin-top:24px}#grid figure{width:100%}@media(max-width:520px){#grid{grid-template-columns:repeat(2,1fr)}button{padding:7px 10px}header{font-size:16px}}
+</style>
+<header><i>契</i>契文 · 甲骨字形图册<a href="https://github.com/cjjust01/jiaguwen">研究仓库 ↗</a></header>
+<h1>这一组字，像什么？</h1><p>先看 X/1850 的 61 张字形。第 1 页多见环形，第 2 页多见竖笔。点开任意一张，放大后与“由、旨、缶”逐一比对。</p>
+<nav id="tabs"></nav>
+<div class="bar"><input id="q" aria-label="检索字形" placeholder="搜汉字、目录或文件名，例如 雨、X/1850、合2274"><button id="go" class="on">搜索全库</button><button id="reset">重置</button></div>
+<div id="state" role="status">正在读取图册…</div><div id="note"></div>
+<div class="bar"><b id="total"></b><div class="pager"><button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button></div></div>
+<main id="grid"></main>
+<details open><summary>为什么还不能把 X/1850 读作“由”？</summary><p>在全部参考图中，有 17 张最接近“由”。《新甲骨文编》对应的已释参考图里没有“由”，所以同源实验的零票不能用来排除它。不同资料里的字形、数量及裁图方式都会影响结果。在这批图里，上部有的像空心环，有的像向下穿过横画的竖线。先分开核对，再判断能否归为同一个字。</p><p>目前没有一张 X/1850 图核实到原片。下列辞例只说明三个已知字的用法，供核查时对照。</p><p><b>读一条有片号的卜辞</b>　点任意待考图，右图默认展示《合集》4597 中标作“由”的字形，附王子扬论文所引卜辞。另可搜“合10307”对读“旨”。</p><div id="refs"></div><a href="https://github.com/cjjust01/jiaguwen/blob/main/X1850.md">查阅实验记录 ↗</a></details>
+<footer>Wang 等，<a href="https://doi.org/10.6084/m9.figshare.25040543.v3">HUST-OBC v3</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> · 非商业研究。图像经等比缩放、补白及灰度拼图，分类沿用原库。已释 77,064 张，未释 62,989 张。目录号不等于甲骨片号。</footer>
+<dialog id="modal"><div class="bar"><b id="title"></b><button id="close">关闭 ×</button></div><div id="pair" class="pair"></div><nav id="compare"></nav><div id="desc"></div><div class="bar"><button id="back">上一张</button><button id="change">换一张对照图</button><button id="forth">下一张</button></div></dialog>
+<script>
+const $=x=>document.getElementById(x),base='https://raw.githubusercontent.com/cjjust01/jiaguwen/dd4f3acddf4a0c3e9a344df69a4fc9fd7049ed58/',mirror='https://cdn.jsdelivr.net/gh/cjjust01/jiaguwen@dd4f3acddf4a0c3e9a344df69a4fc9fd7049ed58/'
+const ref={由:['《合集》2274 正 · 乙夕㞢疾，隹㞢由。','疾病占问，字库将此处的“由”读作“怞”。','由&sub=1'],旨:['《合集》10307 · 隻鹿百六十二……旨一。','田猎记数的节选，字库将此处的“旨”解释为兽名。','口&start=10'],缶:['《合集》7010 · 庚午卜，缶弗𢦔䖵……','残辞节选。仅据这一段无法确定词义。','䖵&sub=1']}
+function cite(k){let [a,b,c]=ref[k];return '<p><b>'+k+'</b>　'+a+'<br>'+b+' <a target="_blank" href="https://humanum.arts.cuhk.edu.hk/Lexis/lexi-mf/oraclePiece.php?piece='+c+'">香港中文大学字库 ↗</a></p>'}
+$('refs').innerHTML=Object.keys(ref).map(cite).join('')
+let data=[],hits=[],mode='X/1850',pos=0,pg=0,choice='由',offset=0,loaded=0,failed=[],n=28
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+function btn(box,t,f,active){let b=document.createElement('button');b.textContent=t;b.onclick=f;b.className=active?'on':'';$(box).append(b)}
+function tile(i){let file=i<61?'case'+i+'.png':Math.floor(i/100)+'.webp';let f=document.createElement('figure'),a=new Image
+a.onload=()=>{f.style.backgroundImage='url('+a.src+')';if(i<61)f.style.backgroundSize='contain';if(i>=61){f.style.backgroundSize='1000% 1000%';f.style.backgroundPosition=i%10*100/9+'% '+Math.floor(i%100/10)*100/9+'%'}}
+a.onerror=()=>{if(a.src.startsWith(base))a.src=mirror+file;else if(!a.alt){a.alt='retry';a.src=base.replace('dd4f3acddf4a0c3e9a344df69a4fc9fd7049ed58','atlas-v3')+file}else f.textContent='图片暂未载入'};a.src=base+file;return f}
+function filter(){
+let term=$('q').value.trim().toUpperCase();hits=[]
+data.forEach(([k,v,f],i)=>{let known=!k.includes('/');if(mode=='全部'||mode=='已释'&&known||mode=='未释'&&!known||mode==k||mode==v){if(!term||[k,v,f].some(s=>s.toUpperCase().includes(term)))hits.push(i)}})
+pg=0;render()}
+function render(){
+$('tabs').replaceChildren();for(let t of ['X/1850','由','旨','缶','未释','已释','全部'])btn('tabs',t,()=>{mode=t;$('q').value='';filter()},mode==t)
+$('total').textContent=mode+'　·　'+hits.length.toLocaleString()+' 张'
+$('note').innerHTML=ref[mode]?cite(mode):''
+$('page').textContent=(hits.length?pg+1:0)+' / '+Math.ceil(hits.length/n)
+$('prev').disabled=!pg;$('next').disabled=(pg+1)*n>=hits.length
+$('grid').replaceChildren()
+hits.slice(pg*n,pg*n+n).forEach((i,j)=>{let [k,v,f]=data[i],b=document.createElement('button');b.append(tile(i));let d=document.createElement('div');d.innerHTML='<b>'+esc(v||'待考')+'</b>　'+esc(k)+'<small>'+esc(f)+'</small>';b.append(d);b.onclick=()=>{pos=pg*n+j;offset=0;detail();$('modal').showModal()};$('grid').append(b)})
+if(!hits.length)$('grid').textContent=loaded<15?'正在查找，请稍候…':'没有匹配的图像，试试繁体字或编号。'}
+function evidence(i){
+if(i==null)return ''
+let f=data[i][2]
+if(f.includes('合4597.')&&data[i][1]=='由')return '<p><b>同号对读 · 《合集》4597</b><br>乙酉卜，爭，貞：麇告曰：“方由今春凡*（興）。”受有祐。<br>据王子扬例22作通行字整理，星号沿用原文。这里的“由”在“方”和“今春”之间，不能套用下列疾病例的解释。<a href="https://www.fdgwz.org.cn/Web/Show/1588" target="_blank">核对原文 ↗</a></p>'
+if(f.includes('合10307')&&data[i][1]=='旨')return '<p>图名与下方田猎例同号，尚待复核字位。</p>'
+return ''}
+function detail(){
+let i=hits[pos],[k,v,f]=data[i];$('title').textContent=(v||'待考')+' · '+k+' / '+f
+let ids=[];data.forEach((r,j)=>{if(r[1]==choice)ids.push(j)})
+let preferred=ids.findIndex(a=>data[a][2].includes(choice=='由'?'合4597':choice=='旨'?'合10307':'合7010'));let j=ids[(offset+Math.max(preferred,0))%ids.length];$('pair').replaceChildren(tile(i));if(j!=null)$('pair').append(tile(j))
+$('compare').replaceChildren();for(let t of Object.keys(ref))btn('compare','对照「'+t+'」',()=>{choice=t;offset=0;detail()},choice==t)
+$('desc').innerHTML=(j==null?'等待对照图加载…':'右图 · '+esc(data[j][2]))+evidence(j)+cite(choice)+'<small>除了明确标注的同号例，所引句子仅用于比较。左图若为待考字，尚无已核原句。</small>'
+$('back').disabled=pos==0;$('forth').disabled=pos==hits.length-1}
+$('back').onclick=()=>{pos--;detail()};$('forth').onclick=()=>{pos++;detail()};$('change').onclick=()=>{offset++;detail()};$('close').onclick=()=>$('modal').close()
+$('prev').onclick=()=>{pg--;render()};$('next').onclick=()=>{pg++;render()}
+$('go').onclick=()=>{mode='全部';filter()};$('q').onkeydown=e=>{if(e.key=='Enter')$('go').click()};$('reset').onclick=()=>{mode='X/1850';$('q').value='';filter()}
+async function load(i){for(let url of [base,mirror,base.replace('dd4f3acddf4a0c3e9a344df69a4fc9fd7049ed58','atlas-v3'),mirror.replace('dd4f3acddf4a0c3e9a344df69a4fc9fd7049ed58','atlas-v3')])try{let res=await fetch(url+'part'+i+'.json',{signal:AbortSignal.timeout(16000)});if(!res.ok)continue;let rows=await res.json();rows.forEach((x,j)=>data[i*10000+j]=x);loaded++;break}catch{}
+if(!data[i*10000])failed.push(i)
+$('state').textContent='索引已读取 '+loaded+' / 15 份'+(failed.length?' · 有分片未加载，请刷新或检查 GitHub 网络连接。':'')+(loaded==15?' · 共 140,053 张':'')
+if(mode!='X/1850'||i==0)filter();if($('modal').open)detail()}
+async function start(){render();await load(0);for(let i=1;i<15;i+=4)await Promise.all([i,i+1,i+2,i+3].filter(x=>x<15).map(load))}start()
+</script></html>
