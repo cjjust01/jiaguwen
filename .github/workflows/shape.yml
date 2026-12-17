@@ -1,0 +1,39 @@
+name: X1850 shape comparison
+on:
+  push:
+    paths: ['.github/workflows/shape.yml']
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful inventory run ID
+        required: true
+        default: '50085744611'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  controls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: HUST-OBC-index
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id || '50085744611' }}
+      - name: Split visual groups
+        run: |
+          python - <<'PY'
+          import sqlite3,json,collections,os,csv
+          d=sqlite3.connect('file:inventory.sqlite?mode=ro',uri=True)
+          rows=list(csv.DictReader(open('X1850.csv',encoding='utf-8-sig')))
+          bits={p.split('/')[-1]:int(b,16) for p,b in d.execute("select path,bits from x1850")}
+          known=[(p.split('/')[-1],int(b,16)) for p,b in d.execute("select path,bits from images join features using(path) where status='deciphered' and source='G' and folder like '%/1085'")]
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
+              for group,rs in [('ring',rows[:25]),('transition',rows[25:27]),('line',rows[27:])]:
+                  c=collections.Counter(r['首例路径'].split('/')[-2] for r in rs if r['并列数']=='1')
+                  print('- ',group,len(rs),'votes',c['1085'],c['0775'],c['1242'],'ties',len(rs)-sum(c.values()),file=out)
+                  for target in ['合4596','合4597']:
+                      pairs=sorted(((bits[r['图名']]^b).bit_count(),r['图名'],n) for n,b in known for r in rs if target in n)
+                      print('- ',group,target,pairs[:1],file=out)
+              print('- All G closest by file', sorted(((bits[r['图名']]^b).bit_count(),r['图名'],n) for n,b in known for r in rows)[:4],file=out)
+          PY
